@@ -333,7 +333,26 @@ def load_trained_model():
             st.stop()
         train_and_export(resolved, os.path.join(CURRENT_DIR, "models"))
 
-    pipeline = joblib.load(MODEL_PATH)
+    try:
+        pipeline = joblib.load(MODEL_PATH)
+    except (AttributeError, EOFError, ImportError, ModuleNotFoundError, TypeError, ValueError) as e:
+        st.error(f"The saved model could not be loaded with the installed library versions: {e}")
+        candidates = [
+            os.path.join(CURRENT_DIR, "cardio_train.csv"),
+            DATASET_PATH,
+        ]
+        resolved = next((c for c in candidates if os.path.exists(c)), None)
+        if not resolved:
+            st.error("A compatible model could not be loaded, and `cardio_train.csv` is unavailable for rebuilding it.")
+            st.stop()
+        st.warning("Rebuilding the model with the installed compatible library versions...")
+        try:
+            from train_model import train_and_export
+            train_and_export(resolved, os.path.join(CURRENT_DIR, "models"))
+            pipeline = joblib.load(MODEL_PATH)
+        except Exception as train_error:
+            st.error(f"Could not rebuild the model: {train_error}")
+            st.stop()
     metrics = {}
     if os.path.exists(METRICS_PATH):
         with open(METRICS_PATH, "r", encoding="utf-8") as f:
